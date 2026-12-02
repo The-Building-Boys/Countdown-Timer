@@ -237,13 +237,13 @@ function buildEditor(){
    </section>
    <section class="panel embedp">
     <h2>Put it in Notion</h2>
-    <label class="f"><span>Where this file is hosted</span><input type="url" id="base" placeholder="https://yourname.github.io/countdown/"></label>
+    <label class="f" id="baseWrap"><span>Where this file is hosted</span><input type="url" id="base" placeholder="https://yourname.github.io/countdown/"></label>
     <label class="f"><span>Your embed link</span><span class="out"><input type="text" id="link" readonly></span></label>
     <div class="btns"><button class="btn" id="copy">Copy embed link</button><button class="btn ghost" id="reset">Reset to theme</button></div>
     <div class="status" id="status" role="status"></div>
     <label class="f" style="margin-top:8px"><span>Edit an old timer: paste its link</span><input type="url" id="load" placeholder="Paste a link you made before"></label>
     <ol class="steps">
-      <li>Host this one file somewhere public (GitHub Pages, Netlify Drop). Paste that address above, once.</li>
+      <li id="hostStep">Host this one file somewhere public (GitHub Pages, Netlify Drop). Paste that address above, once.</li>
       <li>Style the timer, hit Copy.</li>
       <li>In Notion, type <b>/embed</b>, paste, then drag the embed to the height you like. It rescales to fit.</li>
     </ol>
@@ -301,6 +301,8 @@ function buildEditor(){
     catch(err){$('link').select();$('status').textContent='Selected. Press Ctrl/Cmd+C.'+msg}
   });
   $('base').value=base;
+  const hosted=/^https?:/.test(location.protocol)&&!/claude|anthropic|usercontent|localhost/.test(location.host);
+  if(hosted){$('base').value=location.origin+location.pathname;$('baseWrap').hidden=true;$('hostStep').hidden=true}
   fill();
 }
 }
