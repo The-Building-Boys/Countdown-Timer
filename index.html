@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Countdown Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool
+   IDEA a widget workbench: the live timer is the thing, controls are its knobs
+   PICTURE the countdown itself, previewed at Notion-embed proportions
+   COLOUR white / near-black ground, ink, rose accent
+   TYPE Inter for chrome; timer uses whatever font is picked
+   LAYOUT preview full width on top, three control panels below; stacked on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141215);--ink:light-dark(#1d1a1e,#f1ecef);--mute:light-dark(#6c6570,#a79fab);--line:light-dark(#e6e0e4,#2f2a31);--panel:light-dark(#faf7f8,#1c191d);--acc:light-dark(#c2185b,#ff7aa8);--acc-ink:light-dark(#fff,#1a0610)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body.embed{background:transparent;height:100vh;overflow:hidden}
+.wrap{max-width:1240px;margin:0 auto;padding-block:28px 56px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 20px;max-width:65ch}
+.previewbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;color:var(--mute);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);padding:6px 12px;font:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.stagebox{margin:0 auto;width:100%;transition:max-width .25s}
+.stagebox.wide{aspect-ratio:1400/340}.stagebox.medium{aspect-ratio:900/360;max-width:900px}.stagebox.square{aspect-ratio:1/1;max-width:420px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel h2{font-size:17px;margin:0 0 12px}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.f>span{font-size:13px;color:var(--mute)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+input[type=text],input[type=datetime-local],input[type=url],select{font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.color{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:4px 8px 4px 4px;background:var(--bg)}
+.color input[type=color]{width:36px;height:32px;border:0;padding:0;background:none;cursor:pointer}
+.color code{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px 6px 6px;font:inherit;font-size:14px;cursor:pointer;min-height:36px}
+.chip i{width:22px;height:22px;border-radius:50%;display:block;border:1px solid rgb(0 0 0/.15)}
+.chip[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.units{display:flex;flex-wrap:wrap;gap:6px}
+.units label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;background:var(--bg);font-size:14px}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.hint{font-size:13px;color:var(--mute);margin:-4px 0 12px}
+.out{display:flex;gap:8px}
+.out input{font-size:13px!important}
+.btn{border:0;background:var(--acc);color:var(--acc-ink);font:600 15px Inter,system-ui,sans-serif;padding:10px 16px;border-radius:8px;cursor:pointer;white-space:nowrap;min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.status{font-size:13px;color:var(--acc);min-height:20px;margin-top:6px}
+ol.steps{margin:0;padding-left:20px;font-size:14px}ol.steps li{margin-bottom:6px}
+@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.panel.embedp{grid-column:1/-1}}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}.stagebox.wide{aspect-ratio:1400/520}.sticky{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--bg);padding-block:8px}}
+
+/* ---------- the timer itself ---------- */
+.cd{position:relative;width:100%;height:100%;container-type:size;overflow:hidden;display:grid;place-items:center;border-radius:var(--r);border:var(--border)}
+.cd .bgl{position:absolute;inset:0;background:var(--bgfill);background-size:cover;background-position:center}
+.cd .dim{position:absolute;inset:0;background:#000;opacity:var(--dim)}
+.cd .inner{position:relative;display:grid;justify-items:center;gap:min(2cqh,1.2cqw);padding:4cqh 3cqw;width:100%}
+.cd .ttl{font-family:var(--font),Georgia,serif;color:var(--tcol);font-size:min(5.4cqw,13cqh,calc(150cqw / var(--tl)));line-height:1.1;text-align:center;letter-spacing:-.01em}
+.cd .units{display:flex;align-items:flex-start;justify-content:center;gap:0;flex-wrap:nowrap;width:100%}
+.cd .u{display:grid;justify-items:center;padding-inline:min(1.2cqw,3cqh)}
+.cd .num{font-family:var(--font),Georgia,serif;color:var(--fg);font-size:min(calc(112cqw / var(--chars)),48cqh);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cd.tiles .num{background:var(--tile);border-radius:min(1.4cqw,3cqh);padding:.08em .16em;box-shadow:inset 0 -.04em 0 rgb(0 0 0/.18)}
+.cd .lab{font-family:var(--lfont),system-ui,sans-serif;color:var(--lab);font-size:min(2.6cqw,7cqh);margin-top:min(1.4cqh,1cqw);letter-spacing:.06em;white-space:nowrap}
+.cd.caps .lab{text-transform:uppercase}
+.cd .sep{font-family:var(--font),Georgia,serif;color:var(--fg);opacity:.75;font-size:min(calc(112cqw / var(--chars)),48cqh);line-height:1}
+.cd.tiles .sep{padding-top:.08em}
+.cd .done{font-family:var(--font),Georgia,serif;color:var(--fg);font-size:min(8cqw,26cqh);text-align:center;line-height:1.1;padding-inline:4cqw}
+.cd.pulse .u:last-child .num{animation:tick 1s ease-out infinite}
+@keyframes tick{0%{opacity:.55}30%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.cd.pulse .u:last-child .num{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+const UNITS=[['m','Months'],['w','Weeks'],['d','Days'],['h','Hours'],['n','Minutes'],['s','Seconds']];
+const THEMES={
+  blush:{name:'Blush',bg:'#ebc1d1',bg2:'',fg:'#5f6268',lab:'#5f6268',tcol:'#5f6268',tile:'#f6dde6',font:'Fraunces',lfont:'Inter',style:'plain',sep:':',caps:'1',r:'2',border:'1'},
+  midnight:{name:'Midnight ink',bg:'#120f1c',bg2:'#2b2042',fg:'#f3eaff',lab:'#a898c8',tcol:'#d9ccf2',tile:'#241b37',font:'Cormorant Garamond',lfont:'Inter',style:'plain',sep:':',caps:'1',r:'14',border:'0'},
+  bloodmoon:{name:'Blood moon',bg:'#140205',bg2:'#5e0b16',fg:'#ffe1da',lab:'#ff7b72',tcol:'#ffb3a8',tile:'#2a0509',font:'IM Fell English',lfont:'IM Fell English',style:'tiles',sep:'',caps:'1',r:'10',border:'0'},
+  enchanted:{name:'Enchanted',bg:'#0c2620',bg2:'#1f5b48',fg:'#f4e8c4',lab:'#d4b06a',tcol:'#e8d39a',tile:'#123a30',font:'Cinzel',lfont:'Cinzel',style:'plain',sep:'·',caps:'1',r:'16',border:'0'},
+  parchment:{name:'Parchment',bg:'#efe3c8',bg2:'#e0cc9f',fg:'#3a2817',lab:'#8b5a2b',tcol:'#5a3d20',tile:'#f7eed9',font:'Playfair Display',lfont:'Playfair Display',style:'tiles',sep:'',caps:'0',r:'6',border:'0'},
+  neon:{name:'Neon night',bg:'#0b0a12',bg2:'#1d0f2b',fg:'#ff5bd8',lab:'#5ff2ff',tcol:'#ffffff',tile:'#1a1426',font:'Bebas Neue',lfont:'Inter',style:'plain',sep:':',caps:'1',r:'12',border:'0'},
+  clean:{name:'Clean',bg:'#ffffff',bg2:'',fg:'#1b1b20',lab:'#70707a',tcol:'#1b1b20',tile:'#f1f1f4',font:'Inter',lfont:'Inter',style:'tiles',sep:'',caps:'0',r:'10',border:'1'},
+  glass:{name:'See-through',bg:'transparent',bg2:'',fg:'#e9e4ea',lab:'#a59fa8',tcol:'#e9e4ea',tile:'#2a262c',font:'DM Serif Display',lfont:'Inter',style:'plain',sep:':',caps:'1',r:'0',border:'0'}
+};
+const FONTS=['Fraunces','Playfair Display','Cormorant Garamond','DM Serif Display','Abril Fatface','Cinzel','Cinzel Decorative','IM Fell English','Pirata One','UnifrakturMaguntia','Nosifer','Creepster','Special Elite','Bebas Neue','Monoton','Major Mono Display','Space Grotesk','Josefin Sans','Inter','Caveat','Dancing Script'];
+const BASE={t:'eoy',title:'Time remaining for {year}',u:'mwdh',done:'Happy New Year. Go write something.',img:'',dim:'35',pulse:'0',theme:'blush'};
+const KEYS=['t','title','u','done','theme','bg','bg2','fg','lab','tcol','tile','font','lfont','style','sep','caps','r','border','img','dim','pulse'];
+
+function fromParams(){
+  const p=new URLSearchParams(location.search);
+  const th=THEMES[p.get('theme')]?p.get('theme'):BASE.theme;
+  const c={...BASE,...THEMES[th],theme:th};delete c.name;
+  for(const k of KEYS) if(p.has(k)) c[k]=p.get(k);
+  return c;
+}
+function toQuery(c){
+  const p=new URLSearchParams();p.set('embed','1');
+  for(const k of KEYS) p.set(k,c[k]??'');
+  return p.toString();
+}
+
+const loaded=new Set(['Inter']);
+function loadFont(f){
+  f=(f||'').trim();if(!f||loaded.has(f))return;loaded.add(f);
+  const l=document.createElement('link');l.rel='stylesheet';
+  l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+'&display=swap';
+  document.head.appendChild(l);
+}
+
+function targetDate(c,now){
+  if(!c.t||c.t==='eoy') return new Date(now.getFullYear()+1,0,1,0,0,0);
+  const d=new Date(c.t);return isNaN(d)?new Date(now.getFullYear()+1,0,1):d;
+}
+function addMonths(d,n){const x=new Date(d);const day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+n);const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(day,last));return x}
+function breakdown(now,end,units){
+  const out={};let cur=new Date(now);
+  if(units.includes('m')){let m=0;while(addMonths(now,m+1)<=end)m++;out.m=m;cur=addMonths(now,m)}
+  let ms=Math.max(0,end-cur);
+  const sizes={w:6048e5,d:864e5,h:36e5,n:6e4,s:1e3};
+  for(const k of ['w','d','h','n','s']) if(units.includes(k)){out[k]=Math.floor(ms/sizes[k]);ms-=out[k]*sizes[k]}
+  return out;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+function paintTimer(el,c){
+  loadFont(c.font);loadFont(c.lfont);
+  const fill=c.bg==='transparent'?'transparent':(c.bg2?`linear-gradient(135deg,${c.bg},${c.bg2})`:c.bg);
+  const img=c.img?`url("${encodeURI(c.img)}") center/cover, `:'';
+  el.className='cd'+(c.style==='tiles'?' tiles':'')+(c.caps==='1'?' caps':'')+(c.pulse==='1'?' pulse':'');
+  const st=el.style;
+  st.setProperty('--bgfill',img+fill);st.setProperty('--dim',c.img?(+c.dim||0)/100:0);
+  for(const k of ['fg','lab','tcol','tile']) st.setProperty('--'+k,c[k]);
+  st.setProperty('--font',`"${c.font}"`);st.setProperty('--lfont',`"${c.lfont||c.font}"`);
+  st.setProperty('--r',(+c.r||0)+'px');
+  st.setProperty('--border',c.border==='1'?'1px solid color-mix(in srgb,'+c.fg+' 25%,transparent)':'0');
+  const units=UNITS.filter(([k])=>(c.u||'').includes(k));
+  if(!units.length) units.push(['d','Days']);
+  el._c=c;el._units=units;
+  el.innerHTML='<div class="bgl"></div><div class="dim"></div><div class="inner"></div>';
+  tickTimer(el);
+}
+function tickTimer(el){
+  const c=el._c,units=el._units,now=new Date(),end=targetDate(c,now);
+  const title=(c.title||'').replaceAll('{year}',now.getFullYear()).replaceAll('{next}',end.getFullYear());
+  const inner=el.querySelector('.inner');
+  el.style.setProperty('--tl',Math.max(20,title.length));
+  if(end-now<=0){
+    const key='done|'+title+c.done;if(el._key===key)return;el._key=key;
+    inner.innerHTML=(title?`<div class="ttl">${esc(title)}</div>`:'')+`<div class="done">${esc(c.done||'Time.')}</div>`;return;
+  }
+  const b=breakdown(now,end,units.map(u=>u[0]));
+  const vals=units.map(([k])=>('hns'.includes(k)?String(b[k]).padStart(2,'0'):String(b[k])));
+  const chars=vals.join('').length+units.length*1.1+(c.sep?units.length-1:0)*.6+.5;
+  el.style.setProperty('--chars',Math.max(chars,5));
+  const key=vals.join(',')+title;if(el._key===key)return;el._key=key;
+  const parts=units.map(([k,label],i)=>`<div class="u"><div class="num">${vals[i]}</div><div class="lab">${label}</div></div>`);
+  inner.innerHTML=(title?`<div class="ttl">${esc(title)}</div>`:'')+'<div class="units">'+parts.join(c.sep?`<div class="sep">${esc(c.sep)}</div>`:'')+'</div>';
+}
+
+const app=document.getElementById('app');
+const params=new URLSearchParams(location.search);
+let cfg=fromParams();
+
+if(params.get('embed')==='1'){
+  document.body.classList.add('embed');
+  document.documentElement.style.height='100%';
+  app.style.cssText='position:fixed;inset:0';
+  const el=document.createElement('div');app.appendChild(el);
+  paintTimer(el,cfg);setInterval(()=>tickTimer(el),1000);
+}else{
+  buildEditor();
+}
+
+function buildEditor(){
+  let base='';
+  try{base=localStorage.getItem('cd-base')||''}catch(e){}
+  if(!base&&/^https?:/.test(location.protocol)&&!/claude|anthropic|usercontent/.test(location.host)) base=location.origin+location.pathname;
+  const dt=d=>{const z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`};
+  app.innerHTML=`<div class="wrap">
+  <h1>Countdown builder</h1>
+  <p class="sub">Tweak it live, then copy the embed link and paste it into Notion with <b>/embed</b>. Every setting lives in the link, so you can make as many different timers as you want.</p>
+  <div class="sticky">
+    <div class="previewbar">Preview as
+      <div class="seg" id="shape"><button data-s="wide" aria-pressed="true">Full-width</button><button data-s="medium" aria-pressed="false">Column</button><button data-s="square" aria-pressed="false">Square</button></div>
+    </div>
+    <div class="stagebox wide" id="box"><div id="preview"></div></div>
+  </div>
+  <div class="grid">
+   <section class="panel">
+    <h2>Countdown</h2>
+    <label class="f"><span>Counting down to</span>
+      <select id="mode"><option value="eoy">End of this year (rolls over on its own)</option><option value="date">A specific date and time</option></select></label>
+    <label class="f" id="dateWrap" hidden><span>Date and time (viewer's local time)</span><input type="datetime-local" id="t"></label>
+    <label class="f"><span>Title</span><input type="text" id="title"></label>
+    <p class="hint">{year} = this year, {next} = the target's year. Leave blank for no title.</p>
+    <div class="f"><span>Show these units</span><div class="units" id="units">${UNITS.map(([k,l])=>`<label><input type="checkbox" value="${k}">${l}</label>`).join('')}</div></div>
+    <label class="f"><span>Message when it hits zero</span><input type="text" id="done"></label>
+   </section>
+   <section class="panel">
+    <h2>Look</h2>
+    <div class="f"><span>Theme</span><div class="chips" id="themes">${Object.entries(THEMES).map(([k,t])=>`<button class="chip" data-t="${k}" aria-pressed="false"><i style="background:${t.bg==='transparent'?'repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/10px 10px':`linear-gradient(135deg,${t.bg},${t.bg2||t.bg})`};outline:3px solid ${t.fg};outline-offset:-7px"></i>${t.name}</button>`).join('')}</div></div>
+    <div class="row">
+      <label class="f"><span>Number font</span><select id="font">${FONTS.map(f=>`<option>${f}</option>`).join('')}<option value="__other">Other Google Font…</option></select></label>
+      <label class="f"><span>Label font</span><select id="lfont">${FONTS.map(f=>`<option>${f}</option>`).join('')}<option value="__other">Other Google Font…</option></select></label>
+    </div>
+    <label class="f" id="otherWrap" hidden><span>Exact Google Font name</span><input type="text" id="other" placeholder="e.g. Gloock"></label>
+    <div class="row">
+      ${[['bg','Background'],['bg2','Gradient to'],['fg','Numbers'],['lab','Labels'],['tcol','Title'],['tile','Tiles']].map(([k,l])=>`<label class="f"><span>${l}</span><span class="color"><input type="color" id="${k}"><code id="${k}-v"></code></span></label>`).join('')}
+    </div>
+    <label class="check"><input type="checkbox" id="nograd"> Solid background, no gradient</label>
+    <label class="check"><input type="checkbox" id="transp"> See-through background (blends into Notion)</label>
+    <div class="row">
+      <label class="f"><span>Digit style</span><select id="style"><option value="plain">Plain</option><option value="tiles">Tiles</option></select></label>
+      <label class="f"><span>Separator</span><select id="sep"><option value=":">:</option><option value="·">·</option><option value="/">/</option><option value="">None</option></select></label>
+    </div>
+    <label class="f"><span>Corner roundness <b id="r-v"></b></span><input type="range" id="r" min="0" max="40"></label>
+    <label class="check"><input type="checkbox" id="caps"> Capital labels</label>
+    <label class="check"><input type="checkbox" id="border"> Thin border</label>
+    <label class="check"><input type="checkbox" id="pulse"> Pulse the smallest unit</label>
+    <label class="f"><span>Background image URL (optional)</span><input type="url" id="img" placeholder="https://…/moody-forest.jpg"></label>
+    <p class="hint">Use a direct image link. It shows once hosted; this preview may block outside images.</p>
+    <label class="f"><span>Darken image <b id="dim-v"></b></span><input type="range" id="dim" min="0" max="85"></label>
+   </section>
+   <section class="panel embedp">
+    <h2>Put it in Notion</h2>
+    <label class="f"><span>Where this file is hosted</span><input type="url" id="base" placeholder="https://yourname.github.io/countdown/"></label>
+    <label class="f"><span>Your embed link</span><span class="out"><input type="text" id="link" readonly></span></label>
+    <div class="btns"><button class="btn" id="copy">Copy embed link</button><button class="btn ghost" id="reset">Reset to theme</button></div>
+    <div class="status" id="status" role="status"></div>
+    <label class="f" style="margin-top:8px"><span>Edit an old timer: paste its link</span><input type="url" id="load" placeholder="Paste a link you made before"></label>
+    <ol class="steps">
+      <li>Host this one file somewhere public (GitHub Pages, Netlify Drop). Paste that address above, once.</li>
+      <li>Style the timer, hit Copy.</li>
+      <li>In Notion, type <b>/embed</b>, paste, then drag the embed to the height you like. It rescales to fit.</li>
+    </ol>
+   </section>
+  </div></div>`;
+
+  const $=id=>document.getElementById(id);
+  const pv=$('preview');pv.style.cssText='width:100%;height:100%';
+  let int=null;
+  function render(){
+    paintTimer(pv,cfg);clearInterval(int);int=setInterval(()=>tickTimer(pv),1000);
+    const link=(($('base').value||'').trim()||'https://YOUR-HOST/countdown/')+'?'+toQuery(cfg);
+    $('link').value=link;
+  }
+  function fill(){
+    $('mode').value=cfg.t==='eoy'?'eoy':'date';$('dateWrap').hidden=cfg.t==='eoy';
+    if(cfg.t!=='eoy')$('t').value=cfg.t;
+    $('title').value=cfg.title;$('done').value=cfg.done;
+    $('units').querySelectorAll('input').forEach(i=>i.checked=cfg.u.includes(i.value));
+    $('themes').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===cfg.theme));
+    for(const k of ['font','lfont']){const s=$(k);if(!FONTS.includes(cfg[k])){const o=document.createElement('option');o.textContent=cfg[k];s.insertBefore(o,s.lastElementChild)}s.value=cfg[k]}
+    $('transp').checked=cfg.bg==='transparent';$('nograd').checked=!cfg.bg2;
+    for(const k of ['bg','bg2','fg','lab','tcol','tile']){const v=(cfg[k]&&cfg[k]!=='transparent')?cfg[k]:(k==='bg2'?cfg.bg:'#ffffff');$(k).value=/^#[0-9a-f]{6}$/i.test(v)?v:'#ffffff';$(k+'-v').textContent=cfg[k]||'off'}
+    $('bg2').disabled=!cfg.bg2;$('bg').disabled=cfg.bg==='transparent';
+    $('style').value=cfg.style;$('sep').value=cfg.sep;$('r').value=cfg.r;$('r-v').textContent=cfg.r+'px';
+    $('caps').checked=cfg.caps==='1';$('border').checked=cfg.border==='1';$('pulse').checked=cfg.pulse==='1';
+    $('img').value=cfg.img;$('dim').value=cfg.dim;$('dim-v').textContent=cfg.dim+'%';
+    render();
+  }
+  let otherFor='font';
+  app.addEventListener('input',e=>{
+    const id=e.target.id;
+    if(id==='mode'){cfg.t=e.target.value==='eoy'?'eoy':($('t').value||dt(new Date(Date.now()+30*864e5)));}
+    else if(id==='t')cfg.t=e.target.value||'eoy';
+    else if(['title','done','img','style','sep'].includes(id))cfg[id]=e.target.value;
+    else if(id==='r'||id==='dim')cfg[id]=e.target.value;
+    else if(['bg','bg2','fg','lab','tcol','tile'].includes(id))cfg[id]=e.target.value;
+    else if(['caps','border','pulse'].includes(id))cfg[id]=e.target.checked?'1':'0';
+    else if(id==='transp')cfg.bg=e.target.checked?'transparent':(THEMES[cfg.theme].bg==='transparent'?'#1f1b20':THEMES[cfg.theme].bg);
+    else if(id==='nograd')cfg.bg2=e.target.checked?'':(THEMES[cfg.theme].bg2||'#000000');
+    else if(id==='font'||id==='lfont'){if(e.target.value==='__other'){otherFor=id;$('otherWrap').hidden=false;$('other').focus();return}cfg[id]=e.target.value}
+    else if(id==='other'){const v=e.target.value.trim();if(v){cfg[otherFor]=v}}
+    else if(e.target.closest('#units')){cfg.u=[...$('units').querySelectorAll('input:checked')].map(i=>i.value).join('')||'d'}
+    else if(id==='base'){try{localStorage.setItem('cd-base',e.target.value.trim())}catch(err){}render();return}
+    else if(id==='load'){try{const u=new URL(e.target.value);const p=u.searchParams;const th=THEMES[p.get('theme')]?p.get('theme'):'blush';const c={...BASE,...THEMES[th],theme:th};delete c.name;for(const k of KEYS)if(p.has(k))c[k]=p.get(k);cfg=c;$('status').textContent='Loaded. Edit away.';}catch(err){return}}
+    fill();
+  });
+  $('other').addEventListener('change',()=>{$('otherWrap').hidden=true});
+  $('themes').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const keep={t:cfg.t,title:cfg.title,u:cfg.u,done:cfg.done,img:cfg.img,dim:cfg.dim,pulse:cfg.pulse};cfg={...BASE,...THEMES[b.dataset.t],...keep,theme:b.dataset.t};delete cfg.name;fill()});
+  $('shape').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('shape').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('box').className='stagebox '+b.dataset.s});
+  $('reset').addEventListener('click',()=>{const t=cfg.theme;cfg={...BASE,...THEMES[t],theme:t};delete cfg.name;fill();$('status').textContent='Back to the '+THEMES[t].name+' defaults.'});
+  $('copy').addEventListener('click',async()=>{
+    const msg=!($('base').value||'').trim()?' Add your host address first or the link won\'t work.':'';
+    try{await navigator.clipboard.writeText($('link').value);$('status').textContent='Copied.'+msg}
+    catch(err){$('link').select();$('status').textContent='Selected. Press Ctrl/Cmd+C.'+msg}
+  });
+  $('base').value=base;
+  fill();
+}
+}
+</script>
+</body>
+</html>
