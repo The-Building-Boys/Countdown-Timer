@@ -149,7 +149,7 @@ function paintTimer(el,c){
   st.setProperty('--border',c.border==='1'?'1px solid color-mix(in srgb,'+c.fg+' 25%,transparent)':'0');
   const units=UNITS.filter(([k])=>(c.u||'').includes(k));
   if(!units.length) units.push(['d','Days']);
-  el._c=c;el._units=units;
+  el._c=c;el._units=units;el._key=null;
   el.innerHTML='<div class="bgl"></div><div class="dim"></div><div class="inner"></div>';
   tickTimer(el);
 }
